@@ -492,9 +492,7 @@ class Browser(private val context: Context) {
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = true
             useWideViewPort = true
-            // Fit mobile pages to the phone viewport rather than retaining a desktop-sized canvas.
-            loadWithOverviewMode = true
-            textZoom = 100
+            loadWithOverviewMode = tab.desktop
 
             setSupportZoom(true)
             builtInZoomControls = true
