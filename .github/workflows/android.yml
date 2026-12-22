@@ -18,18 +18,21 @@ jobs:
         with:
           fetch-depth: 2
 
-      - name: Apply uploaded source files
+      - name: Apply uploaded source files (once)
         run: |
-          unzip -o "My upload/videograb-updated-files.zip" -d /tmp/videograb-update
-          cp -a /tmp/videograb-update/videograb-main/. ./
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add app/build.gradle.kts app/src/main/java/com/example/videograb/
-          if git diff --cached --quiet; then
-            echo "No new uploaded source changes; continuing with the current source tree."
+          if [ -f .videograb-source-applied ]; then
+            echo "Uploaded source archive was already applied; keeping the reviewed main-branch fixes."
           else
-            git commit -m "Apply updated VideoGrab source files"
-            git push
+            unzip -o "My upload/videograb-updated-files.zip" -d /tmp/videograb-update
+            cp -a /tmp/videograb-update/videograb-main/. ./
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            touch .videograb-source-applied
+            git add app/build.gradle.kts app/src/main/java/com/example/videograb/ .videograb-source-applied
+            if ! git diff --cached --quiet; then
+              git commit -m "Apply updated VideoGrab source files"
+              git push
+            fi
           fi
 
       - uses: actions/setup-java@v4
