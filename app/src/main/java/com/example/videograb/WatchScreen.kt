@@ -383,21 +383,43 @@ private fun ActionItem(
 @Composable
 private fun YoutubeEmbed(url: String) {
     val videoId = YtFast.videoId(url) ?: return
-    AndroidView(
-        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black),
-        factory = { context ->
-            WebView(context).apply {
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.mediaPlaybackRequiresUserGesture = true
-                settings.loadsImagesAutomatically = true
-                settings.useWideViewPort = true
-                settings.loadWithOverviewMode = true
-                webChromeClient = WebChromeClient()
-                webViewClient = WebViewClient()
-                setBackgroundColor(android.graphics.Color.BLACK)
-                loadUrl("https://www.youtube.com/embed/$videoId?playsinline=1&rel=0")
+    // A plain loadUrl(embedUrl) gives YouTube's player no reliable HTTP Referer in some
+    // Android WebView builds, which causes the player configuration Error 153. Loading
+    // the iframe from a YouTube-origin document supplies the required origin/referrer.
+    androidx.compose.runtime.key(videoId) {
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black),
+            factory = { context ->
+                WebView(context).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.mediaPlaybackRequiresUserGesture = true
+                    settings.loadsImagesAutomatically = true
+                    settings.useWideViewPort = true
+                    settings.loadWithOverviewMode = true
+                    settings.allowContentAccess = true
+                    settings.javaScriptCanOpenWindowsAutomatically = true
+                    settings.userAgentString = WebView(context).settings.userAgentString
+                    android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                    webChromeClient = WebChromeClient()
+                    webViewClient = WebViewClient()
+                    setBackgroundColor(android.graphics.Color.BLACK)
+                    val html = """
+                        <!doctype html>
+                        <html><head>
+                        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+                        <style>html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}
+                        iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style>
+                        </head><body>
+                        <iframe src="https://www.youtube.com/embed/$videoId?playsinline=1&rel=0"
+                          title="YouTube video player"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                          allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                        </body></html>
+                    """.trimIndent()
+                    loadDataWithBaseURL("https://www.youtube.com/", html, "text/html", "UTF-8", null)
+                }
             }
-        }
-    )
+        )
+    }
 }
