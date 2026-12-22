@@ -268,6 +268,31 @@ object Engine {
         awaitReady()
         val cookies = cookieFile(platform)
         val alt = platform == Platform.YOUTUBE && useAltClients
+
+        // Facebook public videos should be tried anonymously first. A stale browser session
+        // can make yt-dlp report "login required" even when the shared post is public.
+        if (platform == Platform.FACEBOOK && cookies != null) {
+            try {
+                return fetchInfoWith(url, platform, null, false, titleHint, thumbHint)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (anonymousError: Exception) {
+                try {
+                    return fetchInfoWith(url, platform, cookies, false, titleHint, thumbHint)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (cookieError: Exception) {
+                    if (looksBroken(cookieError.message) && !repairedInfo) {
+                        repairedInfo = true
+                        update(nightly = true)
+                        try { return fetchInfoWith(url, platform, null, false, titleHint, thumbHint) }
+                        catch (retryError: Exception) { throw cookieError }
+                    }
+                    throw cookieError
+                }
+            }
+        }
+
         val first: Exception = try {
             return fetchInfoWith(url, platform, cookies, alt, titleHint, thumbHint)
         } catch (e: CancellationException) {

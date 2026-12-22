@@ -44,9 +44,9 @@ class SearchViewModel : ViewModel() {
     private var job: Job? = null
     private var gen = 0
 
-    // Feed cache: switching tabs or returning Home doesn't hit YouTube again for 30 minutes.
+    // Short cache keeps navigation fast without making the feed feel frozen.
     private val cache = HashMap<String, Pair<Long, List<SearchResult>>>()
-    private val TTL = 30L * 60 * 1000
+    private val TTL = 3L * 60 * 1000
 
     fun loadCategory(i: Int, force: Boolean = false) {
         category = i

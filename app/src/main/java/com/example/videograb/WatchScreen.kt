@@ -1,6 +1,10 @@
 package com.example.videograb
 
 import android.content.Intent
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -59,6 +63,7 @@ sealed interface WatchState {
     object Idle : WatchState
     data class Loading(val url: String, val title: String, val thumb: String) : WatchState
     data class Ready(val info: MediaInfo) : WatchState
+    data class Youtube(val url: String, val title: String, val thumb: String) : WatchState
     data class Error(val url: String, val title: String, val thumb: String, val message: String) : WatchState
 }
 
@@ -77,6 +82,20 @@ class WatchViewModel : ViewModel() {
         relatedJob?.cancel()
         Engine.cancelInfo()
         related = emptyList()
+        if (platformOf(url) == Platform.YOUTUBE && YtFast.videoId(url) != null) {
+            job?.cancel()
+            job = null
+            state = WatchState.Youtube(url, title, thumb)
+            LibraryStore.addHistory(LibItem(url, title, thumb, "YouTube"))
+            relatedJob = if (title.isNotBlank()) viewModelScope.launch {
+                try {
+                    related = Feed.search(title.take(60)).filter { it.url != url }.take(12)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) { }
+            } else null
+            return
+        }
         state = WatchState.Loading(url, title, thumb)
         job = viewModelScope.launch {
             try {
@@ -129,6 +148,7 @@ fun WatchScreen(
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Box(Modifier.fillMaxWidth()) {
             when (st) {
+                is WatchState.Youtube -> YoutubeEmbed(st.url)
                 is WatchState.Ready -> {
                     val opts = st.info.options
                     val audioOpt = opts.last()
@@ -174,6 +194,62 @@ fun WatchScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             when (st) {
+                is WatchState.Youtube -> {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                st.title.ifBlank { "YouTube video" },
+                                maxLines = 3, overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Color.White
+                            )
+                            Text("YouTube", style = MaterialTheme.typography.bodySmall, color = Color(0xFFB7B8C4))
+                        }
+                    }
+                    item {
+                        val saved = LibraryStore.saved.any { it.url == st.url }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            ActionItem(
+                                if (saved) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                if (saved) "Saved" else "Save",
+                                if (saved) Color(0xFFFF4D8D) else Color.White
+                            ) { LibraryStore.toggleSaved(LibItem(st.url, st.title, st.thumb, "YouTube")) }
+                            ActionItem(Icons.Rounded.Share, "Share", Color.White) {
+                                val i = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, st.url)
+                                }
+                                ctx.startActivity(Intent.createChooser(i, "Share link"))
+                            }
+                            ActionItem(DownloadIcon, "Download", Color.White, highlighted = true) {
+                                onQuickDownload(st.url, st.title, st.thumb)
+                            }
+                        }
+                    }
+                    if (vm.related.isNotEmpty()) {
+                        item { Text("Related videos", style = MaterialTheme.typography.titleMedium, color = Color.White) }
+                        items(vm.related) { r ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                                    .clickable { onWatch(r.url, r.title, r.thumb) },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box {
+                                    Thumb(r.thumb, Platform.YOUTUBE, Modifier.width(150.dp).aspectRatio(16f / 9f), 12.dp)
+                                    if (r.duration.isNotBlank()) Tag(r.duration, Modifier.align(Alignment.BottomEnd).padding(5.dp))
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(r.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, color = Color.White)
+                                    Text(r.channel, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = Color(0xFFB7B8C4))
+                                }
+                                IconButton(onClick = { onQuickDownload(r.url, r.title, r.thumb) }) {
+                                    Icon(DownloadIcon, "Download", tint = Color(0xFFB49BFF))
+                                }
+                            }
+                        }
+                    }
+                }
                 is WatchState.Ready -> {
                     val info = st.info
                     item {
@@ -301,4 +377,27 @@ private fun ActionItem(
         Spacer(Modifier.height(6.dp))
         Text(label, style = MaterialTheme.typography.labelMedium)
     }
+}
+
+
+@Composable
+private fun YoutubeEmbed(url: String) {
+    val videoId = YtFast.videoId(url) ?: return
+    AndroidView(
+        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black),
+        factory = { context ->
+            WebView(context).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.mediaPlaybackRequiresUserGesture = true
+                settings.loadsImagesAutomatically = true
+                settings.useWideViewPort = true
+                settings.loadWithOverviewMode = true
+                webChromeClient = WebChromeClient()
+                webViewClient = WebViewClient()
+                setBackgroundColor(android.graphics.Color.BLACK)
+                loadUrl("https://www.youtube.com/embed/$videoId?playsinline=1&rel=0")
+            }
+        }
+    )
 }
