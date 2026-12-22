@@ -108,8 +108,8 @@ object YtFast {
             val conn = (URL("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
                 .openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
-                connectTimeout = 8_000
-                readTimeout = 10_000
+                connectTimeout = 5_000
+                readTimeout = 7_000
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("User-Agent", c.ua)
