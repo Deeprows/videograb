@@ -62,7 +62,7 @@ fun LinkSheet(
             when (state) {
                 is LinkState.Loading -> LoadingBody(state)
                 is LinkState.Ready -> ReadyBody(state.info, showPreview, onPick)
-                is LinkState.Error -> ErrorBody(state, onRetry, onAnyway, onSignIn)
+                is LinkState.Error -> ErrorBody(state, onRetry, onAnyway, onSignIn, onPick)
                 else -> {}
             }
         }
@@ -187,6 +187,7 @@ private fun ErrorBody(
     onRetry: (String, String) -> Unit,
     onAnyway: (String, String) -> Unit,
     onSignIn: (String) -> Unit,
+    onPick: (MediaInfo, QualityOption) -> Unit,
 ) {
     val platform = platformOf(s.url)
     val needsSignIn = platform.cookieSites.isNotEmpty() &&
@@ -202,6 +203,53 @@ private fun ErrorBody(
             s.message, style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        if (platform == Platform.YOUTUBE) {
+            val options = remember(s.url) {
+                listOf(
+                    QualityOption("MP4 · Best", 0, 0L),
+                    QualityOption("MP4 · 1080p", 1080, 0L),
+                    QualityOption("MP4 · 720p", 720, 0L),
+                    QualityOption("MP4 · 480p", 480, 0L),
+                    QualityOption("M4A audio", -2, 0L),
+                    QualityOption("MP3 audio", -1, 0L),
+                )
+            }
+            var selected by remember(s.url) { mutableIntStateOf(0) }
+            val fallbackInfo = remember(s.url, s.title) {
+                MediaInfo(s.url, platform, s.title, "", "", 0L, options, 1)
+            }
+            Text("Choose a format", style = MaterialTheme.typography.titleSmall)
+            options.chunked(2).forEachIndexed { rowIndex, pair ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEachIndexed { colIndex, option ->
+                        val index = rowIndex * 2 + colIndex
+                        val shape = RoundedCornerShape(12.dp)
+                        Column(
+                            Modifier.weight(1f).clip(shape)
+                                .border(
+                                    if (selected == index) 2.dp else 1.dp,
+                                    if (selected == index) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                    shape
+                                )
+                                .clickable { selected = index }
+                                .padding(horizontal = 12.dp, vertical = 12.dp)
+                        ) {
+                            Text(option.label, style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                if (option.quality < 0) "Audio" else "Video",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+            GradientButton(
+                "Download " + options[selected].label,
+                onClick = { onPick(fallbackInfo, options[selected]) },
+                icon = DownloadIcon
+            )
+        }
         Spacer(Modifier.height(4.dp))
         if (needsSignIn) {
             GradientButton("Sign in to ${platform.label}", onClick = { onSignIn(s.url) })

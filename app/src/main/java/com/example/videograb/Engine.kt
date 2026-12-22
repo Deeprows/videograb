@@ -231,7 +231,7 @@ object Engine {
 
     suspend fun fetchInfo(url: String, titleHint: String, thumbHint: String): MediaInfo {
         infoCache[url]?.let { (t, i) -> if (System.currentTimeMillis() - t < 15L * 60 * 1000) return i }
-        val info = withTimeoutOrNull(100_000) { fetchInfoInner(url, titleHint, thumbHint) }
+        val info = withTimeoutOrNull(35_000) { fetchInfoInner(url, titleHint, thumbHint) }
         if (info == null) {
             cancelInfo()
             error("Timed out reading this link. Check your connection and tap Retry.")
@@ -317,7 +317,7 @@ object Engine {
                 addOption("--dump-single-json")
                 addOption("--no-playlist")
                 addOption("--no-warnings")
-                addOption("--socket-timeout", "12")
+                addOption("--socket-timeout", "8")
                 addOption("--retries", "1")
                 addOption("--extractor-retries", "1")
                 if (cookies != null) addOption("--cookies", cookies)

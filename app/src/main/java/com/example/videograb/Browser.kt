@@ -629,6 +629,13 @@ class Browser(private val context: Context) {
                 tab.canGoBack = view.canGoBack()
                 tab.canGoForward = view.canGoForward()
 
+                if (url.contains("youtube.com", ignoreCase = true) || url.contains("youtu.be", ignoreCase = true)) {
+                    view.evaluateJavascript(
+                        "(function(){var s=document.getElementById('vg-mobile-player-fit');if(s)return;s=document.createElement('style');s.id='vg-mobile-player-fit';s.textContent='ytd-player,#player-container,#player,#movie_player{width:100vw!important;max-width:100vw!important;min-width:100vw!important;margin-left:calc((100% - 100vw)/2)!important}#player-container,#player{aspect-ratio:16/9!important}#movie_player{height:56.25vw!important;max-height:56.25vw!important}';document.head.appendChild(s);})();",
+                        null
+                    )
+                }
+
                 CookieManager
                     .getInstance()
                     .flush()

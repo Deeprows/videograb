@@ -34,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -120,7 +121,12 @@ fun WatchScreen(
     val st = vm.state
     var audioOnly by remember(st) { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = Color(0xFF101116),
+        contentColor = Color.White
+    ) {
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Box(Modifier.fillMaxWidth()) {
             when (st) {
                 is WatchState.Ready -> {
@@ -269,6 +275,7 @@ fun WatchScreen(
                 else -> {}
             }
         }
+    }
     }
 }
 

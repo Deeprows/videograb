@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,8 +55,8 @@ private fun buildSource(ctx: Context, info: MediaInfo, o: QualityOption): MediaS
     val http = DefaultHttpDataSource.Factory()
         .setUserAgent(o.previewUa.ifBlank { DEFAULT_UA })
         .setAllowCrossProtocolRedirects(true)
-        .setConnectTimeoutMs(15_000)
-        .setReadTimeoutMs(20_000)
+        .setConnectTimeoutMs(7_000)
+        .setReadTimeoutMs(12_000)
         .setDefaultRequestProperties(headers)
     val factory = DefaultDataSource.Factory(ctx, http)
     fun one(u: String): MediaSource {
@@ -82,6 +83,7 @@ fun SheetPreview(
     val ctx = LocalContext.current
     var started by remember(info) { mutableStateOf(autoStart) }
     var failed by remember(info, option) { mutableStateOf(false) }
+    var retryKey by remember(info, option) { mutableIntStateOf(0) }
     val usable = option.previewUrl.isNotBlank()
 
     Box(
@@ -99,7 +101,7 @@ fun SheetPreview(
                 onDispose { exo.removeListener(l); exo.release() }
             }
             // (re)load whenever the chosen quality changes, keeping the current position
-            LaunchedEffect(exo, option.previewUrl, option.previewAudioUrl) {
+            LaunchedEffect(exo, option.previewUrl, option.previewAudioUrl, retryKey) {
                 failed = false
                 val pos = exo.currentPosition
                 exo.setMediaSource(buildSource(ctx, info, option))
@@ -126,12 +128,19 @@ fun SheetPreview(
                 )
             }
             if (failed) {
-                Text(
-                    "This quality can\u2019t be played here. You can still download it.",
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.align(Alignment.Center).padding(16.dp)
-                )
+                Box(
+                    Modifier.align(Alignment.Center).clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xDD171923)).clickable {
+                            failed = false
+                            retryKey++
+                        }.padding(horizontal = 18.dp, vertical = 14.dp)
+                ) {
+                    Text(
+                        "Playback failed · Tap to retry",
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
         } else {
             Thumb(info.thumb, info.platform, Modifier.fillMaxSize(), if (autoStart) 0.dp else 18.dp)
