@@ -31,8 +31,8 @@ object Feed {
 
         val conn = (URL(ENDPOINT).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
-            connectTimeout = 12_000
-            readTimeout = 15_000
+            connectTimeout = 8_000
+            readTimeout = 10_000
             doOutput = true
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("User-Agent", UA)

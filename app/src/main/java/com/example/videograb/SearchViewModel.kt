@@ -123,7 +123,8 @@ class SearchViewModel : ViewModel() {
                 results = found
                 if (found.isNotEmpty()) {
                     cache[query] = System.currentTimeMillis() to found
-                    viewModelScope.launch { YtFast.prefetch(found) }   // makes the first taps instant
+                    // Keep feed bandwidth focused on thumbnails and scrolling. Video metadata
+                    // is fetched only when the user opens a video or download sheet.
                 }
                 if (found.isEmpty()) error = "No results"
             } catch (e: CancellationException) {
