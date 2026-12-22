@@ -40,6 +40,7 @@ data class DlItem(
     val size: Long = 0,
     val error: String? = null,
     val note: String? = null,
+    val formatId: String = "",
 )
 
 object DownloadManager {
@@ -80,6 +81,7 @@ object DownloadManager {
                 DlItem(
                     id = o.getString("id"), url = url,
                     title = o.getString("title"), quality = o.optInt("quality"),
+                    formatId = o.optString("formatId"),
                     platform = platformOf(url),
                     thumb = o.optString("thumb"),
                     state = state,
@@ -92,11 +94,11 @@ object DownloadManager {
     }
 
     // ---------- public API ----------
-    fun enqueue(url: String, title: String, quality: Int, thumb: String = "") {
+    fun enqueue(url: String, title: String, quality: Int, thumb: String = "", formatId: String = "") {
         val u = url.trim()
         val item = DlItem(
             UUID.randomUUID().toString(), u, title.ifBlank { u }, quality,
-            platform = platformOf(u), thumb = thumb
+            platform = platformOf(u), thumb = thumb, formatId = formatId
         )
         _items.update { listOf(item) + it }
         persist()
@@ -255,7 +257,13 @@ object DownloadManager {
             if (cookies != null) addOption("--cookies", cookies)
             if (item.platform == Platform.YOUTUBE && Engine.useAltClients) Engine.addYoutubeClients(this)
             when {
-                item.quality < 0 -> {
+                item.formatId.isNotBlank() -> addOption("-f", "${item.formatId}/b")
+                item.quality == -2 -> {
+                    addOption("-f", "ba[ext=m4a]/ba/b")
+                    addOption("-x")
+                    addOption("--audio-format", "m4a")
+                }
+                item.quality == -1 -> {
                     addOption("-f", "ba/b")
                     addOption("-x")
                     addOption("--audio-format", "mp3")
@@ -284,7 +292,7 @@ object DownloadManager {
         _items.value.forEach {
             arr.put(
                 JSONObject().put("id", it.id).put("url", it.url).put("title", it.title)
-                    .put("quality", it.quality).put("thumb", it.thumb).put("state", it.state.name)
+                    .put("quality", it.quality).put("formatId", it.formatId).put("thumb", it.thumb).put("state", it.state.name)
                     .put("progress", it.progress.toDouble()).put("uri", it.uri ?: "")
                     .put("size", it.size).put("error", it.error ?: "")
             )

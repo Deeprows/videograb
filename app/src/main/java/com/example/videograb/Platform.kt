@@ -31,6 +31,11 @@ enum class Platform(
         listOf("twitter.com", "x.com", "t.co"),
         listOf("https://x.com" to "x.com", "https://twitter.com" to "twitter.com")
     ),
+    INSTAGRAM(
+        "Instagram", Color(0xFFC13584), "\u25CE", "https://www.instagram.com",
+        listOf("instagram.com"),
+        listOf("https://www.instagram.com" to "instagram.com")
+    ),
     DAILYMOTION(
         "Dailymotion", Color(0xFF0066DC), "d", "https://www.dailymotion.com",
         listOf("dailymotion.com", "dai.ly"),
@@ -47,7 +52,7 @@ fun platformOf(url: String): Platform {
 
 private val URL_RE = Regex("""https?://[^\s<>"']+""")
 private val BARE_RE = Regex(
-    """(?:www\.|m\.|vm\.|vt\.)?(?:youtube\.com|youtu\.be|tiktok\.com|facebook\.com|fb\.watch|x\.com|twitter\.com|dailymotion\.com|dai\.ly)/[^\s<>"']+"""
+    """(?:www\.|m\.|vm\.|vt\.)?(?:youtube\.com|youtu\.be|tiktok\.com|facebook\.com|fb\.watch|x\.com|twitter\.com|dailymotion\.com|dai\.ly|instagram\.com)/[^\s<>"']+"""
 )
 
 /** Pulls the first link out of any text (share sheets add captions around the URL). */
@@ -62,6 +67,7 @@ private val VIDEO_PATTERNS = listOf(
     Regex("youtube\\.com/(watch\\?|shorts/|live/|embed/)|youtu\\.be/"),
     Regex("(facebook|fb)\\.com/.*(video|watch|reel|share/[vr]/)|fb\\.watch"),
     Regex("tiktok\\.com/.*video/|(vm|vt)\\.tiktok\\.com|tiktok\\.com/t/"),
+    Regex("instagram\\.com/(reel|reels|p|tv)/"),
     Regex("dailymotion\\.com/video/|dai\\.ly/"),
     Regex("(x|twitter)\\.com/[^/]+/status/\\d+"),
 )

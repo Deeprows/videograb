@@ -189,6 +189,7 @@ object YtFast {
         val options = mutableListOf<QualityOption>()
         options += best
         options += perHeight
+        options += QualityOption("M4A audio", -2, size(anyAudio), bestAudio?.url.orEmpty(), "", ua)
         options += QualityOption("MP3 audio", -1, size(anyAudio), bestAudio?.url.orEmpty(), "", ua)
 
         val thumbs = vd.optJSONObject("thumbnail")?.optJSONArray("thumbnails")

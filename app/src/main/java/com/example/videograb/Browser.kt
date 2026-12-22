@@ -102,6 +102,9 @@ class BrowserTab(
     internal var customCallback: WebChromeClient.CustomViewCallback? = null
     internal var fallbackTried = false
 
+    /** Last video stream the page requested (fallback for sites without an extractor). */
+    @Volatile internal var mediaUrl: String? = null
+
     var web: WebView by mutableStateOf(owner.makeWebView(this))
         private set
 
@@ -195,7 +198,7 @@ class BrowserTab(
 private const val FIND_VIDEO_JS = """
 (function(){
   function abs(h){try{return new URL(h,location.href).href;}catch(e){return '';}}
-  var link=/\/video\/\d+|\/photo\/\d+|\/reels?\/|\/videos\/|\/status\/\d+|\/shorts\/|\/watch\/?\?|[?&]v=|\/share\/[vr]\//;
+  var link=/\/video\/\d+|\/photo\/\d+|\/reels?\/|\/videos\/|\/status\/\d+|\/shorts\/|\/reel\/|\/p\/|\/watch\/?\?|[?&]v=|\/share\/[vr]\//;
   function scan(root){
     var as=root.querySelectorAll('a[href]');
     for(var i=0;i<as.length;i++){var h=as[i].getAttribute('href')||'';if(link.test(h))return abs(h);}
@@ -232,7 +235,9 @@ fun findVideoLink(w: WebView, cb: (String?) -> Unit) {
 /** Show the Download button on any page of a supported site except login / sign-up screens. */
 fun canOfferDownload(url: String): Boolean {
     if (looksLikeVideo(url)) return true
-    if (platformOf(url) == Platform.OTHER) return false
+    if (platformOf(url) == Platform.OTHER) {
+        return url.startsWith("http") && "google.com/search" !in url && "accounts.google" !in url
+    }
     val u = url.lowercase()
     return listOf("login", "/flow/", "signup", "checkpoint", "accounts.google").none { it in u }
 }
@@ -240,6 +245,10 @@ fun canOfferDownload(url: String): Boolean {
 fun startDownloadFromPage(ctx: Context, tab: BrowserTab, onDownload: (String, String) -> Unit) {
     if (looksLikeVideo(tab.url)) {
         onDownload(tab.url, tab.title)
+        return
+    }
+    if (platformOf(tab.url) == Platform.OTHER) {
+        onDownload(tab.mediaUrl ?: tab.url, tab.title)
         return
     }
     findVideoLink(tab.web) { found ->
@@ -590,11 +599,24 @@ class Browser(private val context: Context) {
                 favicon: Bitmap?
             ) {
                 tab.loading = true
+                tab.mediaUrl = null
                 tab.blank = false
 
                 if (url != "about:blank") {
                     tab.error = null
                 }
+            }
+
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest
+            ): android.webkit.WebResourceResponse? {
+                val path = request.url.path?.lowercase().orEmpty()
+                if (path.endsWith(".m3u8") || path.endsWith(".mp4") || path.endsWith(".webm")) {
+                    // keep the first playlist (the master); it lists every quality
+                    if (tab.mediaUrl?.contains(".m3u8") != true) tab.mediaUrl = request.url.toString()
+                }
+                return null
             }
 
             override fun onPageFinished(

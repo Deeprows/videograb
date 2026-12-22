@@ -302,7 +302,8 @@ LinkSheet(
             info.url,
             info.title,
             option.quality,
-            info.thumb
+            info.thumb,
+            option.formatId
         )
         link.dismiss()
         clipLink.value = null

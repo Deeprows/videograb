@@ -36,6 +36,8 @@ data class QualityOption(
     /** Separate audio stream when [previewUrl] is video-only. */
     val previewAudioUrl: String = "",
     val previewUa: String = "",
+    /** Exact yt-dlp format id, for sites that don't report a resolution (e.g. Facebook HD/SD). */
+    val formatId: String = "",
 )
 
 data class MediaInfo(
@@ -229,7 +231,7 @@ object Engine {
 
     suspend fun fetchInfo(url: String, titleHint: String, thumbHint: String): MediaInfo {
         infoCache[url]?.let { (t, i) -> if (System.currentTimeMillis() - t < 15L * 60 * 1000) return i }
-        val info = withTimeoutOrNull(50_000) { fetchInfoInner(url, titleHint, thumbHint) }
+        val info = withTimeoutOrNull(100_000) { fetchInfoInner(url, titleHint, thumbHint) }
         if (info == null) {
             cancelInfo()
             error("Timed out reading this link. Check your connection and tap Retry.")
@@ -273,6 +275,12 @@ object Engine {
         } catch (e: Exception) {
             e
         }
+        // Sites change often: an old yt-dlp is the usual reason no options appear.
+        if (!repairedInfo && looksBroken(first.message)) {
+            repairedInfo = true
+            update(nightly = true)
+            return fetchInfoWith(url, platform, cookies, alt, titleHint, thumbHint)
+        }
         if (platform != Platform.YOUTUBE || !isBotCheck(first.message)) throw first
 
         // Stage 2: other YouTube player clients (no sign-in needed for most videos).
@@ -292,6 +300,8 @@ object Engine {
         }
         throw first
     }
+
+    @Volatile private var repairedInfo = false
 
     fun isBotCheck(raw: String?): Boolean {
         val m = (raw ?: "").lowercase()
@@ -446,6 +456,23 @@ object Engine {
             bestPreview?.previewUrl.orEmpty(), bestPreview?.previewAudioUrl.orEmpty(), bestPreview?.previewUa.orEmpty()
         )
         list += perHeight
+        // formats with no resolution info would otherwise be dropped from the list
+        if (fm != null) {
+            for (i in 0 until fm.length()) {
+                val f = fm.optJSONObject(i) ?: continue
+                val id = f.str("format_id")
+                if (id.isBlank() || f.optInt("height", 0) > 0 || f.str("vcodec") == "none") continue
+                if (f.str("ext") !in setOf("mp4", "webm") || !playable(f)) continue
+                list += QualityOption(
+                    "Video ${id.uppercase()}", -3, estimate(f, duration),
+                    previewUrl = f.str("url"), previewUa = uaOf(f), formatId = id,
+                )
+            }
+        }
+        list += QualityOption(
+            "M4A audio", -2, audioBytes,
+            previewAudio?.str("url").orEmpty(), "", previewAudio?.let { uaOf(it) }.orEmpty()
+        )
         list += QualityOption(
             "MP3 audio", -1, audioBytes,
             previewAudio?.str("url").orEmpty(), "", previewAudio?.let { uaOf(it) }.orEmpty()
@@ -488,7 +515,7 @@ object Engine {
         return listOf(
             "unable to extract", "failed to extract", "http error 403", "nsig", "sig function",
             "player response", "requested format is not available", "unable to download video data",
-            "extractorerror", "unable to download webpage"
+            "extractorerror", "unable to download webpage", "no video formats", "cannot parse data"
         ).any { it in m }
     }
 }

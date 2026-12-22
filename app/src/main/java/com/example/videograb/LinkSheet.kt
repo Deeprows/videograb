@@ -23,12 +23,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -103,23 +104,36 @@ private fun LoadingBody(s: LinkState.Loading) {
 
 @Composable
 private fun ReadyBody(info: MediaInfo, showPreview: Boolean, onPick: (MediaInfo, QualityOption) -> Unit) {
-    var sel by remember(info) { mutableIntStateOf(0) }
+    // start on the best video up to 720p, the usual choice on a phone
+    var sel by remember(info) {
+        mutableIntStateOf(info.options.indexOfFirst { it.quality in 1..720 }.coerceAtLeast(0))
+    }
+    var preview by remember(info) { mutableStateOf(false) }
 
-    if (showPreview) SheetPreview(info, info.options[sel])
-    Spacer(Modifier.height(14.dp))
-    Text(
-        info.title.ifBlank { "${info.platform.label} video" },
-        maxLines = 2, overflow = TextOverflow.Ellipsis,
-        style = MaterialTheme.typography.titleMedium
-    )
-    if (info.uploader.isNotBlank()) {
-        Text(
-            info.uploader, style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Thumb(info.thumb, info.platform, Modifier.width(112.dp).aspectRatio(16f / 9f), 10.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                info.title.ifBlank { "${info.platform.label} video" },
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleSmall
+            )
+            val sub = listOf(info.uploader, if (info.durationSec > 0) fmtDuration(info.durationSec) else "")
+                .filter { it.isNotBlank() }.joinToString(" \u00B7 ")
+            if (sub.isNotBlank()) {
+                Text(
+                    sub, maxLines = 1, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+    if (showPreview && info.options[sel].previewUrl.isNotBlank()) {
+        TextButton(onClick = { preview = !preview }) { Text(if (preview) "Hide preview" else "Preview") }
+        if (preview) SheetPreview(info, info.options[sel], autoStart = true)
     }
     if (info.count > 1) {
-        Spacer(Modifier.height(6.dp))
         Text(
             "This post has ${info.count} videos. All of them will be saved.",
             style = MaterialTheme.typography.bodySmall,
@@ -127,39 +141,43 @@ private fun ReadyBody(info: MediaInfo, showPreview: Boolean, onPick: (MediaInfo,
         )
     }
 
-    Spacer(Modifier.height(18.dp))
-    Text("Quality", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Spacer(Modifier.height(8.dp))
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        info.options.forEachIndexed { i, o ->
-            val selected = i == sel
-            val shape = RoundedCornerShape(14.dp)
-            Row(
-                Modifier.fillMaxWidth().clip(shape)
-                    .border(
-                        if (selected) 2.dp else 1.dp,
-                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                        shape
-                    )
-                    .clickable { sel = i }
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                RadioButton(selected = selected, onClick = { sel = i })
-                Text(o.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                val size = fmtSize(o.bytes)
-                if (size.isNotEmpty()) {
-                    Text(
-                        "~$size", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.width(12.dp))
+    val audio = info.options.indices.filter { info.options[it].quality == -1 || info.options[it].quality == -2 }
+    val video = info.options.indices.filter { it !in audio }
+    listOf("Music" to audio, "Video" to video).forEach { (heading, ids) ->
+        Spacer(Modifier.height(14.dp))
+        Text(heading, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ids.chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { i ->
+                        val o = info.options[i]
+                        val shape = RoundedCornerShape(12.dp)
+                        Column(
+                            Modifier.weight(1f).clip(shape)
+                                .border(
+                                    if (i == sel) 2.dp else 1.dp,
+                                    if (i == sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                    shape
+                                )
+                                .clickable { sel = i }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(o.label, maxLines = 1, style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                fmtSize(o.bytes).let { if (it.isEmpty()) "Size unknown" else "~$it" },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
         }
     }
 
-    Spacer(Modifier.height(18.dp))
+    Spacer(Modifier.height(16.dp))
     GradientButton("Download", onClick = { onPick(info, info.options[sel]) }, icon = DownloadIcon)
 }
 

@@ -130,6 +130,8 @@ fun fmtEta(s: Long): String = when {
 }
 
 fun qualityLabel(q: Int) = when {
+    q == -2 -> "M4A"
+    q == -3 -> "Video"
     q < 0 -> "MP3"
     q == 0 -> "Best"
     else -> "${q}p"
