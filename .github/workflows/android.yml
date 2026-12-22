@@ -6,22 +6,35 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Apply uploaded source files
+        run: |
+          unzip -o "My upload/videograb-updated-files.zip" -d /tmp/videograb-update
+          cp -a /tmp/videograb-update/videograb-main/. ./
+          git show HEAD^:.github/workflows/android.yml > .github/workflows/android.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/build.gradle.kts app/src/main/java/com/example/videograb/
+          git add .github/workflows/android.yml
+          git commit -m "Apply updated VideoGrab source files"
+          git push
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
 
-      # The action's default `packages` is "tools platform-tools". The legacy
-      # "tools" package no longer exists in Google's repository, so sdkmanager
-      # exits 1 ("Failed to find package 'tools'"). Install exactly what the
-      # build needs instead (compileSdk = 34 in app/build.gradle.kts).
       - uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools platforms;android-34 build-tools;34.0.0"
