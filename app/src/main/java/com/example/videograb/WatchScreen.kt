@@ -399,7 +399,6 @@ private fun YoutubeEmbed(url: String) {
                     settings.loadWithOverviewMode = true
                     settings.allowContentAccess = true
                     settings.javaScriptCanOpenWindowsAutomatically = true
-                    settings.userAgentString = WebView(context).settings.userAgentString
                     android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     webChromeClient = WebChromeClient()
                     webViewClient = WebViewClient()
